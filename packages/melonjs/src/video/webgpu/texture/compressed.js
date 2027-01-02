@@ -81,6 +81,10 @@ export const COMPRESSED_FORMATS = new Map([
 	],
 ]);
 
+// RGB9_E5 (0x8C3D), a Radiance HDR image: its levels come ready as the
+// compressed ones do, but a "block" is one texel
+const RGB9_E5 = { format: "rgb9e5ufloat", blockW: 1, blockH: 1, bytes: 4 };
+
 /**
  * the optional device features the renderer requests when the adapter
  * offers them
@@ -136,7 +140,8 @@ export function uploadCompressedTexture(device, texture, image, metrics) {
  * @internal
  */
 export function createCompressedTexture(device, source) {
-	const metrics = COMPRESSED_FORMATS.get(source.format);
+	const metrics =
+		source.format === 0x8c3d ? RGB9_E5 : COMPRESSED_FORMATS.get(source.format);
 	if (typeof metrics === "undefined") {
 		throw new Error(
 			`WebGPUTextureStore: unsupported compressed texture format 0x${source.format.toString(16)}`,

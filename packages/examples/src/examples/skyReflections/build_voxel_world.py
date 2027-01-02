@@ -11,7 +11,7 @@ through an equirectangular camera standing in a meadow at its middle:
 OUT_DIR/pano.png, 2048 x 1024, saved for the example as voxel_sunset.jpg
 (quality 85).
 
-The sun stands where the example expects it (SUN_ACROSS and SUN_HEIGHT in
+The sun stands where the example expects it (BLOCKY_SKY in
 ExampleSkyReflections.tsx): low over the sea to the south, 0.04 of the way
 across the panorama and 0.12 radians up. Everything in it is made here, from no outside asset.
 """

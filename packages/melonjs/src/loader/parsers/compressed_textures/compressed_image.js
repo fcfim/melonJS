@@ -1,6 +1,7 @@
 import { getDecoder } from "../../../level/gltf/GLTFUtils.js";
 import { on, VIDEO_INIT } from "../../../system/event.ts";
 import { parseDDS } from "./parseDDS.js";
+import { parseHDR } from "./parseHDR.js";
 import { parseKTX } from "./parseKTX.js";
 import { parseKTX2 } from "./parseKTX2.js";
 import { parsePKM } from "./parsePKM.js";
@@ -8,18 +9,18 @@ import { parsePVR } from "./parsePVR.js";
 
 /**
  * @typedef {object} CompressedTextureLevel
- * @property {Uint8Array} data - the compressed pixel data for this mip level
+ * @property {Uint8Array|Uint32Array} data - the compressed pixel data for this mip level (one `RGB9_E5` texel each for a Radiance HDR image)
  * @property {number} width - width of this mip level in pixels
  * @property {number} height - height of this mip level in pixels
  */
 
 /**
- * A parsed compressed texture object, returned by the compressed texture parsers (DDS, KTX, KTX2, PVR, PKM).
+ * A parsed compressed texture object, returned by the compressed texture parsers (DDS, KTX, KTX2, PVR, PKM), and by the Radiance HDR one, whose levels are `RGB9_E5` texels rather than compressed.
  * @typedef {object} CompressedImage
  * @property {CompressedTextureLevel[]} mipmaps - array of mip levels, largest first
  * @property {number} width - width of the base (largest) mip level in pixels
  * @property {number} height - height of the base (largest) mip level in pixels
- * @property {number} format - WebGL compressed texture format constant (e.g. 0x83F0 for COMPRESSED_RGB_S3TC_DXT1_EXT)
+ * @property {number} format - WebGL compressed texture format constant (e.g. 0x83F0 for COMPRESSED_RGB_S3TC_DXT1_EXT), or 0x8C3D (RGB9_E5) for a Radiance HDR image
  * @property {boolean} compressed - always true
  * @property {boolean} generateMipmap - always false (mipmaps are pre-computed)
  */
@@ -166,6 +167,9 @@ export function parseCompressedImage(arrayBuffer, imgExt) {
 	let texture;
 
 	switch (imgExt) {
+		case "hdr":
+			// RGB9_E5: every GPU renderer reads it, nothing to check
+			return parseHDR(arrayBuffer, renderer.maxTextureSize);
 		case "dds":
 			texture = parseDDS(arrayBuffer);
 			break;

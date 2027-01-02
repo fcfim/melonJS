@@ -74,7 +74,8 @@ function tryLoadSource(imgPath, imgName, settings) {
 	const imgExt = getExtension(imgPath);
 
 	switch (imgExt) {
-		// Compressed textures
+		// Compressed textures, and Radiance HDR images
+		case "hdr":
 		case "dds":
 		case "pvr":
 		case "pkm":

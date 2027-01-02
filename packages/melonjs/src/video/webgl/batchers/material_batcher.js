@@ -314,7 +314,21 @@ export class MaterialBatcher extends WebGLBatcher {
 				);
 			}
 			for (let i = 0; i < mipmaps.length; i++) {
-				if (mutableETC1) {
+				if (compressedFormat === gl.RGB9_E5) {
+					// a Radiance HDR image: not compressed, its levels made
+					// by the parser (no driver has to render into them)
+					gl.texSubImage2D(
+						gl.TEXTURE_2D,
+						i,
+						0,
+						0,
+						mipmaps[i].width,
+						mipmaps[i].height,
+						gl.RGB,
+						gl.UNSIGNED_INT_5_9_9_9_REV,
+						mipmaps[i].data,
+					);
+				} else if (mutableETC1) {
 					gl.compressedTexImage2D(
 						gl.TEXTURE_2D,
 						i,

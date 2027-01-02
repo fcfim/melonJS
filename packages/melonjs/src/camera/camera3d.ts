@@ -1178,6 +1178,17 @@ export default class Camera3d extends Camera2d {
 	 * vertical. Any equirectangular image works: a sky photograph, a painted
 	 * gradient, a tone-mapped HDRI.
 	 *
+	 * A Radiance `.hdr` file, loaded as an `"image"`, is an HDRI as it was
+	 * taken: the sun and the bright clouds keep values far above white. With
+	 * the `hdr` setting and a post-effect on the camera (a `BloomEffect`, a
+	 * `ToneMappingEffect`), the sky and its reflections carry them, and the sun
+	 * glows on its own. Without, it is drawn as a normal panorama is, white
+	 * where it is brighter. It takes the memory of a JPEG or PNG of the same
+	 * size (some 11 MB on the GPU at 2048 × 1024), for a larger download, and
+	 * is for this sky only, not for a sprite. Give a JPEG after it
+	 * (`src: ["sky.hdr", "sky.jpg"]`) for the Canvas renderer, which reads
+	 * none.
+	 *
 	 * A canvas is sent to the GPU as it is painted now, so after painting it
 	 * again, call `setSky` again. (For a sky turned or dimmed every frame, an
 	 * image is cheaper: it is sent once.)
@@ -1201,6 +1212,13 @@ export default class Camera3d extends Camera2d {
 	 *     metallic: 1,
 	 *     roughness: 0.1,
 	 * }));
+	 * @example
+	 * // an HDR sky whose sun feeds the bloom (the application asks `hdr: true`)
+	 * await loader.preload([{ name: "dusk", type: "image", src: "dusk.hdr" }]);
+	 * camera.setSky({ panorama: "dusk" });
+	 * if (app.renderer.supportsHDR) {
+	 *     camera.addPostEffect(new BloomEffect(app.renderer, { threshold: 1 }));
+	 * }
 	 * @example
 	 * // a dimmer sky, turned a quarter round
 	 * camera.setSky({ panorama: "meadow", intensity: 0.6, rotation: Math.PI / 2 });

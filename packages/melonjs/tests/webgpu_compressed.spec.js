@@ -4,6 +4,7 @@ import { Renderer, WebGPURenderer } from "../src/index.js";
 import {
 	COMPRESSED_FORMATS,
 	COMPRESSION_FEATURES,
+	createCompressedTexture,
 	uploadCompressedTexture,
 } from "../src/video/webgpu/texture/compressed.js";
 import WebGPUTextureStore from "../src/video/webgpu/texture/store.js";
@@ -73,6 +74,44 @@ describe("WebGPU compressed textures", () => {
 		expect(writes[1].layout.bytesPerRow).toBe(8);
 		expect(writes[2].layout.bytesPerRow).toBe(8);
 		expect(writes[2].dst.mipLevel).toBe(2);
+	});
+
+	it("uploads a Radiance HDR image as RGB9_E5, level by level", () => {
+		const writes = [];
+		let descriptor;
+		const device = {
+			createTexture(given) {
+				descriptor = given;
+				return { label: "t" };
+			},
+			queue: {
+				writeTexture(dst, data, layout, size) {
+					writes.push({ dst, byteLength: data.byteLength, layout, size });
+				},
+			},
+		};
+		// what `parseHDR` returns: RGB9_E5, 32 bits a texel
+		createCompressedTexture(device, {
+			format: 0x8c3d,
+			width: 4,
+			height: 2,
+			mipmaps: [
+				{ data: new Uint32Array(8), width: 4, height: 2 },
+				{ data: new Uint32Array(2), width: 2, height: 1 },
+				{ data: new Uint32Array(1), width: 1, height: 1 },
+			],
+		});
+
+		expect(descriptor.format).toBe("rgb9e5ufloat");
+		expect(descriptor.mipLevelCount).toBe(3);
+		expect(writes).toHaveLength(3);
+		// four bytes a texel, a row a row
+		expect(writes[0].layout.bytesPerRow).toBe(16);
+		expect(writes[0].layout.rowsPerImage).toBe(2);
+		expect(writes[0].byteLength).toBe(32);
+		expect(writes[0].size).toEqual([4, 2]);
+		expect(writes[2].layout.bytesPerRow).toBe(4);
+		expect(writes[2].size).toEqual([1, 1]);
 	});
 
 	// WebGPU rejects a compressed copy that does not cover whole blocks

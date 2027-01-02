@@ -730,6 +730,37 @@ loader key, an image, a canvas, an `ImageBitmap`, a `Texture2d` or a
 none, and it is not drawn on the Canvas renderer. A key that is not loaded draws
 no sky and says so once in the console.
 
+A Radiance `.hdr` file is an HDRI as it was taken: the sun and the bright clouds
+keep values far above white. Load it as an `"image"` (after `app.init()`, as a
+compressed texture) and give its key to `setSky`:
+
+```js
+// the application is created with `hdr: true`, and `app.init()` is done
+await loader.preload([{ name: "dusk", type: "image", src: ["dusk.hdr", "dusk.jpg"] }]);
+camera.setSky({ panorama: "dusk" });
+if (app.renderer.supportsHDR) {
+    // only what is brighter than white glows: the sun, and its reflections
+    camera.addPostEffect(new BloomEffect(app.renderer, { threshold: 1 }));
+}
+```
+
+- With `hdr` and a post-effect on the camera (the values above white live in
+  the effect chain, see the effects skill), the sky and its reflections carry
+  them: a bloom with `threshold: 1` glows on the sun alone, with no bright spot
+  of your own to place.
+- Without, it is drawn as a normal panorama is: white where it is brighter,
+  in the sky and in a mirror. A rougher surface still gains from it: the sun
+  keeps its weight in the blurred levels, and shows as a soft highlight.
+- It takes the memory of a JPEG or PNG of the same size (some 11 MB on the GPU
+  at 2048 × 1024, and as much kept in the page to restore a lost context), for
+  a download of megabytes: 1024 × 512 is enough for most skies, and for a
+  phone. Its blurred levels are made when it loads.
+- A normal image is enough for a sky with no sun in sight, and for a game with
+  no bloom. The Canvas renderer reads no `.hdr`: the JPEG after it in `src` is
+  the one loaded there.
+- It is for the sky: a sprite or a mesh texture takes a normal image. `.hdr`
+  only (Radiance RGBE); not `.exr`, nor a compressed HDR KTX2.
+
 A plain gradient needs no picture file: paint it on a canvas. Lay it out by
 height, not by screen position: the top row is straight up, the middle row the
 horizon, the bottom row straight down. A camera looking down on a scene sees
@@ -2224,6 +2255,11 @@ if (!app.renderer.supportsDepthBuffer) {
 | indoor water shows almost no reflection | `metallic: 0` reflects about 4 % head on, as real water does: a dark colour with `metallic` near 0.75, and a sky `intensity` above 1 |
 | indoor water is streaked with bright rays fanning out from under the camera | the panorama has see-through effects in it (light shafts, mist): render it without them |
 | a normal-mapped wall sparkles or shows moiré in the distance (before 20.22) | its normal map was sampled without mipmaps: update |
+| an `.hdr` sky looks the same as its JPEG, and nothing glows | the `hdr` setting is off or was not granted (`renderer.supportsHDR`), or the camera has no post-effect: add a `BloomEffect` with `threshold: 1` |
+| `unsupported texture format: hdr (a GPU renderer required)` | the Canvas renderer reads no `.hdr`: give a JPEG after it, `src: ["sky.hdr", "sky.jpg"]` |
+| `Invalid HDR file: …` or `Unsupported HDR file: …` when the sky loads | the file is cut short, or is not a Radiance RGBE image with its rows top to bottom (`-Y height +X width`): export it again as `.hdr`, not `.exr` |
+| `Unsupported HDR file: … is larger than a texture can be here` | the image is wider than the device's textures (often 4096 on a phone): export it smaller, 2048 × 1024 or 1024 × 512 |
+| an `.hdr` sky fails to load before `app.init()` | it is read for the renderer in use, as a compressed texture: load it after `app.init()` |
 | the sky looks mirrored, or turned the wrong way | it is not equirectangular, or not 2:1: the middle column is ahead (+z), the top row straight up; turn it with `rotation` |
 | `metallic` / `roughness` change nothing | no `setSky` on the camera drawing the mesh, the mesh is not `lit`, or the camera is a `Camera2d` |
 | the sky stays put while the camera turns or tilts | it is a screen-space backdrop (a `floating` renderable): give the camera `setSky`, drawn along each direction the camera looks |

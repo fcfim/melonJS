@@ -1,30 +1,40 @@
 /**
  * melonJS — a sky, and a sphere that reflects it.
  *
- * One chrome sphere in a meadow, on an island of blocks at sunset. The
- * panorama is made by `build_voxel_world.py`, beside this file: the island
- * built in Blender and rendered with an equirectangular camera. The sky shows
- * on the sphere's top, the grass on its bottom, and the reflection moves as
- * the camera orbits or the sky turns.
+ * One chrome sphere under a setting sun, with two skies to choose from. The
+ * first is a photograph in high dynamic range (`.hdr`): its sun is far
+ * brighter than white. The other, an ordinary JPG, is an island of blocks made
+ * by `build_voxel_world.py`, beside this file: built in Blender and rendered
+ * with an equirectangular camera. The sky shows on the sphere's top, the
+ * ground on its bottom, and the reflection moves as the camera orbits or the
+ * sky turns.
  *
  * - `camera.setSky({ panorama })` draws the panorama behind everything and
  *   hands it to the lit meshes to reflect; `rotation` turns it.
+ * - A `.hdr` panorama loads as any image, and keeps what is brighter than
+ *   white: the sun stays bright in a rough reflection, where a JPG's
+ *   fades away. With the `hdr` setting on, where the device grants it, the sky drawn
+ *   behind is brighter than white too, and a `BloomEffect` on the camera makes
+ *   the sun glow.
  * - `metallic: 1` makes the sphere a metal, reflecting fully, and
  *   `roughness` takes it from a mirror (0) to brushed metal, from the slider.
  * - The sun `Light3d` follows the sun in the panorama, so the highlight and
  *   the reflection agree. `camera.orbit` circles the sphere: drag to orbit,
- *   wheel to zoom. The sliders are the engine's own UI (`UISlider`).
+ *   wheel to zoom. The controls are the engine's own UI (`UISlider`,
+ *   `UICheckbox`).
  *
  * The inspector is in: press I (or the panel's button) to pause the scene
  * and look inside it. The sun, a directional light, stands nowhere: it shows
  * on the orientation gizmo, on the side its light comes from.
  *
  * Copyright (C) 2011 - 2026 AltByte Pte Ltd — MIT License.
+ * See `packages/examples/LICENSE.md` for full license + asset credits.
  */
 import { DebugPanelPlugin } from "@melonjs/debug-plugin";
 import { InspectorPlugin } from "@melonjs/inspector-plugin";
 import {
 	Application,
+	BloomEffect,
 	Camera3d,
 	event,
 	input,
@@ -37,6 +47,7 @@ import {
 	Stage,
 	state,
 	Text,
+	UICheckbox,
 	UIPanel,
 	UISlider,
 	UITextButton,
@@ -49,12 +60,21 @@ const CANVAS_H = 768;
 const BASE = import.meta.env.BASE_URL;
 // the sphere's radius, in pixels
 const RADIUS = 120;
-// where the sun sits in the panorama: across (0 to 1) and how high (radians)
-const SUN_ACROSS = 0.04;
-const SUN_HEIGHT = 0.12;
-// the sky starts turned half round: the sun sets behind the sphere, and the
-// island it lights is behind the camera, in the sphere
-const START_ROTATION = Math.PI;
+// the two skies: where the sun sits in each panorama, across (0 to 1) and how
+// high (radians), and the turn each starts with: the sun sets behind the
+// sphere, and the land it lights is behind the camera, in the sphere
+const HDR_SKY = {
+	panorama: "capeHill",
+	sunAcross: 0.602,
+	sunHeight: 0.072,
+	rotation: 5.9,
+};
+const BLOCKY_SKY = {
+	panorama: "voxelSunset",
+	sunAcross: 0.04,
+	sunHeight: 0.12,
+	rotation: Math.PI,
+};
 const FONT = {
 	font: "Arial",
 	fontSize: 16,
@@ -128,7 +148,18 @@ function sphereGeometry(rings: number, segments: number) {
 
 function buildScene(app: Application) {
 	const camera = app.viewport as Camera3d;
-	camera.setSky({ panorama: "voxelSunset", rotation: START_ROTATION });
+	// only what is brighter than white glows, which takes `hdr`: without it
+	// nothing in the frame is. A little of it is plenty: the sun is some
+	// hundred times white
+	if (app.renderer.supportsHDR) {
+		camera.addPostEffect(
+			new BloomEffect(app.renderer, {
+				threshold: 1,
+				radius: 4,
+				intensity: 0.05,
+			}),
+		);
+	}
 
 	// no texture: a mesh without one is plain white, so its colour is the
 	// sky's
@@ -154,18 +185,19 @@ function buildScene(app: Application) {
 		intensity: 1,
 	});
 	app.world.addChild(sun);
-	const followSun = (rotation: number) => {
+	const showSky = (sky: typeof HDR_SKY, rotation: number) => {
+		camera.setSky({ panorama: sky.panorama, rotation });
 		// the direction the sun is seen in, turned with the sky (see setSky),
 		// and the light travelling the other way. World y runs down.
-		const turn = (SUN_ACROSS - 0.5) * Math.PI * 2 + rotation;
-		const across = Math.cos(SUN_HEIGHT);
+		const turn = (sky.sunAcross - 0.5) * Math.PI * 2 + rotation;
+		const across = Math.cos(sky.sunHeight);
 		sun.direction.set(
 			-Math.sin(turn) * across,
-			Math.sin(SUN_HEIGHT),
+			Math.sin(sky.sunHeight),
 			-Math.cos(turn) * across,
 		);
 	};
-	followSun(START_ROTATION);
+	showSky(HDR_SKY, HDR_SKY.rotation);
 
 	camera.setClipPlanes(10, RADIUS * 60);
 	const rig = new OrbitRig(
@@ -173,7 +205,7 @@ function buildScene(app: Application) {
 		{ x: ball.pos.x, y: ball.pos.y, z: 0 },
 		RADIUS * 3.2,
 	);
-	const panel = addControls(app, camera, ball, followSun);
+	const panel = addControls(app, ball, showSky);
 	const releaseControls = rig.bindControls(panel);
 	return {
 		tick: (dt: number) => {
@@ -271,15 +303,14 @@ class OrbitRig {
 }
 
 /**
- * The controls, in the engine's own UI: the sky's turn and the sphere's
- * roughness.
+ * The controls, in the engine's own UI: which sky, its turn, and the
+ * sphere's roughness.
  * @returns the panel
  */
 function addControls(
 	app: Application,
-	camera: Camera3d,
 	ball: Mesh,
-	followSun: (rotation: number) => void,
+	showSky: (sky: typeof HDR_SKY, rotation: number) => void,
 ) {
 	const card = new UIPanel(16, 60, {
 		width: 240,
@@ -315,23 +346,30 @@ function addControls(
 			onChange,
 		});
 	};
-	card.addChild(
-		slider(
-			"sky",
-			Math.PI * 2,
-			START_ROTATION,
-			(v) => {
-				return `${Math.round((v * 180) / Math.PI)}°`;
-			},
-			(rotation) => {
-				const sky = camera.sky;
-				if (sky) {
-					camera.setSky({ ...sky, rotation });
-					followSun(rotation);
-				}
-			},
-		),
+	let sky = HDR_SKY;
+	const turn = slider(
+		"sky",
+		Math.PI * 2,
+		sky.rotation,
+		(v) => {
+			return `${Math.round((v * 180) / Math.PI)}°`;
+		},
+		(rotation) => {
+			showSky(sky, rotation);
+		},
 	);
+	card.addChild(
+		new UICheckbox(0, 0, {
+			...FONT,
+			label: "blocky sunset (JPG)",
+			onChange: (blocky) => {
+				sky = blocky ? BLOCKY_SKY : HDR_SKY;
+				turn.value = sky.rotation;
+				showSky(sky, sky.rotation);
+			},
+		}),
+	);
+	card.addChild(turn);
 	card.addChild(
 		slider(
 			"roughness",
@@ -380,6 +418,8 @@ const createGame = async () => {
 			scale: "auto",
 			cameraClass: Camera3d,
 			antiAlias: true,
+			// a sky brighter than white; refused where the device cannot
+			hdr: true,
 		});
 		await app.init();
 		if (!app.renderer.supportsDepthBuffer) {
@@ -405,6 +445,11 @@ const createGame = async () => {
 
 	loader.preload(
 		[
+			{
+				name: "capeHill",
+				type: "image",
+				src: `${BASE}assets/skyReflections/cape_hill.hdr`,
+			},
 			{
 				name: "voxelSunset",
 				type: "image",

@@ -111,10 +111,15 @@ third-party assets, no attribution required. The ball re-uses the shared
 
 ### `skyReflections` example
 
-`public/assets/skyReflections/voxel_sunset.jpg` (the panorama the sphere
-reflects) was made for this example by
-`src/examples/skyReflections/build_voxel_world.py`, in Blender, from no outside
-asset, and falls under the MIT License above.
+`public/assets/skyReflections/cape_hill.hdr` (the HDR panorama) is **"Cape
+Hill"** by Greg Zaal, published by Poly Haven
+(<https://polyhaven.com/a/cape_hill>), unmodified, at 1024 x 512. Released
+under **CC0 1.0 Universal (Public Domain Dedication)** — no attribution legally
+required, credited here as a courtesy.
+
+`public/assets/skyReflections/voxel_sunset.jpg` (the blocky panorama) was
+made for this example by `src/examples/skyReflections/build_voxel_world.py`, in
+Blender, from no outside asset, and falls under the MIT License above.
 
 ### `floodedSewer` example
 

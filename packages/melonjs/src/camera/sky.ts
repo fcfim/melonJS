@@ -11,6 +11,9 @@ export interface SkyOptions {
 	 * covering every direction): a loader key, an image, a canvas, an
 	 * `ImageBitmap`, a {@link Texture2d} or a {@link TextureAtlas}. Its top
 	 * row is straight up, its middle column straight ahead (+z).
+	 *
+	 * A Radiance `.hdr` file (a loader key) keeps what is brighter than
+	 * white, the sun above all: see {@link Camera3d#setSky}.
 	 */
 	panorama:
 		| string

@@ -1235,7 +1235,7 @@ const alwaysRelative = () => {
  *
  * | type | loads | files | read back with |
  * | --- | --- | --- | --- |
- * | `"image"` | an image, or a compressed texture | `.png`, `.jpg`, `.webp`, `.gif`, `.svg`, a data URI; compressed: `.ktx`, `.ktx2`, `.dds`, `.pvr`, `.pkm` | `image: name` on a renderable, {@link getImage} |
+ * | `"image"` | an image, or a compressed texture | `.png`, `.jpg`, `.webp`, `.gif`, `.svg`, a data URI; compressed: `.ktx`, `.ktx2`, `.dds`, `.pvr`, `.pkm`; a sky for `Camera3d#setSky`: `.hdr` | `image: name` on a renderable, {@link getImage} |
  * | `"aseprite"` | an [Aseprite](https://www.aseprite.org) file: its frames as one image, and their description | `.aseprite` | as an `"image"` and a `"json"` of that name |
  * | `"json"` | JSON data: a texture atlas, collision shapes, your own | `.json` | {@link getJSON} |
  * | `"xml"` | XML data: a texture atlas, your own | `.xml` | {@link getXML} |

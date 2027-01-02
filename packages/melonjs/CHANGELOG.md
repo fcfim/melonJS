@@ -4,6 +4,7 @@
 
 ### Added
 - WebGL, WebGPU: the renderer can draw a whole scene off screen, into a render target of any size, as it looks on the screen. Internal for now, and the base for features to come, starting with cached containers (thanks @fcfim)
+- Camera3d: `setSky()` takes a Radiance `.hdr` image, loaded as an `"image"`. With the `hdr` setting, its sun stays brighter than white in the sky and its reflections, and feeds the bloom
 
 ### Fixed
 - WebGL, WebGPU: `clipRect()` and a clipping `Container` clip at the right place under a zoomed camera, in a minimap and in a 3D view (thanks @fcfim)
